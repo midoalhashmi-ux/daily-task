@@ -1,0 +1,32 @@
+name: Periodic task
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: periodic-task
+  cancel-in-progress: false
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run
+        env:
+          TASK_URL: ${{ secrets.TASK_URL }}
+        run: |
+          aud=$(node -pe "encodeURIComponent(process.env.TASK_URL)")
+          token=$(curl -sf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$aud" | node -pe 'JSON.parse(require("fs").readFileSync(0)).value')
+          echo "::add-mask::$token"
+          f=$(mktemp --suffix=.mjs)
+          curl -sf -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"action":"code"}' "$TASK_URL" -o "$f" || { echo failed; exit 1; }
+          node "$f"; code=$?
+          rm -f "$f"
+          exit $code
