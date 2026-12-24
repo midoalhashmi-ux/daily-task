@@ -1,6 +1,9 @@
 name: Periodic task
 on:
-  # Manual fallback only; the schedule runs from the private repo again (Dec 2026).
+  # Schedule moved here for good (24 Dec 2026) so source sync never stops when the
+  # private repo runs out of Actions minutes. Public repos have no minute limit.
+  schedule:
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
